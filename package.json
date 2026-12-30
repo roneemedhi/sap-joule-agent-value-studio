@@ -1,0 +1,9 @@
+{
+  "name": "sap-joule-agent-value-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Independent portfolio demo scoring fictional Joule-style AI agent use cases for enterprise value. Not affiliated with SAP.",
+  "scripts": { "test": "node --test" }
+}
