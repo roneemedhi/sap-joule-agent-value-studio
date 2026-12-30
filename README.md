@@ -8,7 +8,9 @@ Score fictional Joule-style AI agent use cases for enterprise value, governance 
 
 ## Preview
 
+![Desktop preview](docs/preview-desktop.png)
 
+![Phone preview](docs/preview-phone.png)
 
 ## Overview
 
