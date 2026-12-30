@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAP Joule Agent Value Studio</title>
+<meta name="description" content="Independent portfolio demo scoring fictional Joule-style AI agent use cases for enterprise value, governance and payback. Not affiliated with SAP.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2713%27 fill=%27%237c3aed%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="topbar">
+  <div class="brand"><span class="orb" aria-hidden="true"></span><div><strong>Joule Agent Value Studio</strong><small>Enterprise AI portfolio scoring</small></div></div>
+  <button id="themeToggle" type="button" aria-pressed="true">Dark theme</button>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero" aria-labelledby="pageTitle">
+    <p class="eyebrow">Product leadership · AI agents · Governance</p>
+    <h1 id="pageTitle">SAP Joule Agent Value Studio</h1>
+    <p class="lede">Score fictional Joule-style agent use cases by value, data readiness, governance, risk and effort — then defend the ranking like a product leader in the room.</p>
+    <p class="banner" role="note">Independent portfolio demo with fictional sample data. Not affiliated with SAP. No real SAP system, data or credentials.</p>
+    <div class="stats" id="stats" aria-live="polite"></div>
+  </section>
+
+  <div class="layout">
+    <section class="card form-card" aria-labelledby="addTitle">
+      <h2 id="addTitle">Add your own use case</h2>
+      <p class="muted">Your entries stay in this browser only. Build cost is approximated as 40 hours per build week at your blended hourly cost, so payback is transparent and comparable.</p>
+      <form id="useCaseForm" novalidate>
+        <label for="name">Use-case name</label>
+        <input id="name" name="name" type="text" autocomplete="off" placeholder="e.g. Purchase order approval copilot">
+        <p class="error" id="err-name" aria-live="polite"></p>
+
+        <label for="processArea">Process area</label>
+        <select id="processArea" name="processArea"></select>
+        <p class="error" id="err-processArea" aria-live="polite"></p>
+
+        <div class="grid2">
+          <div><label for="users">Users</label><input id="users" name="users" type="number" min="1" step="1" value="50"><p class="error" id="err-users"></p></div>
+          <div><label for="hoursSavedPerUserMonth">Hours saved / user / month</label><input id="hoursSavedPerUserMonth" name="hoursSavedPerUserMonth" type="number" min="0.1" step="0.1" value="4"><p class="error" id="err-hoursSavedPerUserMonth"></p></div>
+          <div><label for="hourlyCost">Blended hourly cost (£)</label><input id="hourlyCost" name="hourlyCost" type="number" min="1" step="1" value="50"><p class="error" id="err-hourlyCost"></p></div>
+          <div><label for="buildEffortWeeks">Build effort (weeks)</label><input id="buildEffortWeeks" name="buildEffortWeeks" type="number" min="1" step="1" value="8"><p class="error" id="err-buildEffortWeeks"></p></div>
+          <div><label for="dataReadiness">Data readiness (1–5)</label><input id="dataReadiness" name="dataReadiness" type="number" min="1" max="5" step="1" value="3"><p class="error" id="err-dataReadiness"></p></div>
+          <div><label for="risk">Risk (1 low – 5 high)</label><input id="risk" name="risk" type="number" min="1" max="5" step="1" value="3"><p class="error" id="err-risk"></p></div>
+        </div>
+
+        <fieldset>
+          <legend>Governance controls in place</legend>
+          <div id="controls"></div>
+          <p class="error" id="err-controls"></p>
+        </fieldset>
+
+        <button class="primary" type="submit">Add and rank use case</button>
+        <p class="status" id="formStatus" aria-live="polite"></p>
+      </form>
+
+      <div class="scoring" aria-labelledby="scoringTitle">
+        <h3 id="scoringTitle">How the score works</h3>
+        <ul>
+          <li><strong>Value 35</strong> — annual value, capped for comparability</li>
+          <li><strong>Data readiness 20</strong> — can the agent trust its inputs?</li>
+          <li><strong>Governance 20</strong> — controls checked above</li>
+          <li><strong>Risk 15</strong> — lower risk scores higher</li>
+          <li><strong>Effort 10</strong> — shorter builds score higher</li>
+        </ul>
+        <p class="muted">75+ Scale candidate · 60+ Pilot candidate · 45+ Validate first · below 45 Hold / redesign.</p>
+      </div>
+    </section>
+
+    <section class="card portfolio" aria-labelledby="portfolioTitle">
+      <div class="portfolio-head">
+        <div><h2 id="portfolioTitle">Ranked portfolio</h2><p class="muted">Highest weighted score first. Sample cases are fictional.</p></div>
+        <div class="actions">
+          <label for="verdictFilter">Filter by verdict</label>
+          <select id="verdictFilter">
+            <option>All</option><option>Scale candidate</option><option>Pilot candidate</option><option>Validate first</option><option>Hold / redesign</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toolbar" role="group" aria-label="Portfolio actions">
+        <button type="button" id="copyStory">Copy interview story</button>
+        <button type="button" id="copySummary">Copy summary</button>
+        <button type="button" id="exportCsv">Export CSV</button>
+        <button type="button" id="resetSamples">Reset samples</button>
+      </div>
+      <p class="status" id="actionStatus" aria-live="polite"></p>
+
+      <div id="emptyState" class="empty" hidden>
+        <h3>No use cases match</h3>
+        <p>Add your own use case, choose “All” in the verdict filter, or reset the fictional samples.</p>
+      </div>
+
+      <div id="cards" class="cards"></div>
+
+      <div class="table-wrap">
+        <table>
+          <caption>Ranked use cases with score, value, payback and governance</caption>
+          <thead><tr><th scope="col">#</th><th scope="col">Use case</th><th scope="col">Score</th><th scope="col">Verdict</th><th scope="col">Annual value</th><th scope="col">Payback</th><th scope="col">Governance</th><th scope="col">Action</th></tr></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <label for="copyFallback">Copied text preview (select and copy if clipboard is unavailable)</label>
+      <textarea id="copyFallback" rows="6" readonly placeholder="Your interview story or summary will appear here after you copy it."></textarea>
+    </section>
+  </div>
+</main>
+
+<footer>© Ronee Medhi · <a href="https://productbyronee.me">productbyronee.me</a> · <a href="https://www.linkedin.com/in/roneemedhi">LinkedIn</a></footer>
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
