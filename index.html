@@ -29,39 +29,6 @@
     <div class="stats" id="stats" aria-live="polite"></div>
   </section>
 
-  <section class="card walkthrough" id="walkthrough" aria-labelledby="walkTitle">
-    <div class="walk-head">
-      <div>
-        <h2 id="walkTitle">Value stations walkthrough</h2>
-        <p class="muted">Orbit the ranked portfolio in 3D. Each station is a use case from the ranking below, labelled with its real computed score. Drag to orbit, use the arrow keys when the scene is focused, zoom for detail, or take the guided tour.</p>
-      </div>
-      <div class="walk-controls" role="group" aria-label="Walkthrough controls">
-        <button type="button" id="tourPrev">Previous station</button>
-        <button type="button" id="tourPlay" aria-pressed="false">Play tour</button>
-        <button type="button" id="tourNext">Next station</button>
-        <button type="button" id="zoomOut" aria-label="Zoom out">Zoom −</button>
-        <span id="zoomLabel" aria-live="polite">100%</span>
-        <button type="button" id="zoomIn" aria-label="Zoom in">Zoom +</button>
-        <button type="button" id="orbitReset">Reset view</button>
-      </div>
-    </div>
-    <div class="walk-grid">
-      <div class="scene" id="orbitScene" tabindex="0" role="application"
-           aria-label="3D orbit of ranked use-case stations. Use left and right arrow keys to orbit, plus and minus to zoom. A station list with the same choices follows the scene.">
-        <div class="scene-zoom" id="sceneZoom">
-          <div class="orbit-ring" id="orbitRing"></div>
-          <div class="orbit-core" aria-hidden="true"><span>Value<br>core</span></div>
-        </div>
-        <p class="scene-empty" id="sceneEmpty" hidden>No stations yet. Add a use case or reset the fictional samples and the orbit will refill.</p>
-      </div>
-      <div class="station-panel">
-        <div id="stationDetail" aria-live="polite"></div>
-        <h3 class="station-list-title">All stations</h3>
-        <p class="muted station-list-note">Same stations as the 3D scene, as a plain list. Choose one to bring it to the front.</p>
-        <ol class="station-list" id="stationList"></ol>
-      </div>
-    </div>
-  </section>
 
   <div class="layout">
     <section class="card form-card" aria-labelledby="addTitle">
