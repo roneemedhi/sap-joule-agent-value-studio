@@ -4,7 +4,6 @@ const STATE_KEY = "joulevalue-state-v1";
 const THEME_KEY = "joulevalue-theme";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let cases = load();
 function load() {
@@ -49,136 +48,6 @@ $("edgeCards").innerHTML = edgeCaseExamples().map((e) => `
 function ranked() { return rankUseCases(cases); }
 function visible() { return filterByVerdict(ranked(), $("verdictFilter").value); }
 
-/* ---------- 3D value-stations walkthrough ---------- */
-const orbit = { angle: 0, zoom: 1, selectedId: null, tourTimer: null };
-const TILT = -13;
-
-function stationRadius() {
-  const w = $("orbitScene").clientWidth || 640;
-  return Math.max(92, Math.min(310, w / 2 - 84));
-}
-function applyOrbit() {
-  $("orbitRing").style.transform = `rotateX(${TILT}deg) rotateY(${orbit.angle}deg)`;
-  $("sceneZoom").style.transform = `scale(${orbit.zoom})`;
-  $("zoomLabel").textContent = `${Math.round(orbit.zoom * 100)}%`;
-}
-function selectStation(id, rotateToFront = true) {
-  const all = ranked();
-  const idx = all.findIndex((u) => u.id === id);
-  if (idx < 0) return;
-  orbit.selectedId = id;
-  if (rotateToFront && all.length > 1) {
-    const step = 360 / all.length;
-    // Shortest rotation that brings this station to the front.
-    let target = -idx * step;
-    while (target - orbit.angle > 180) target -= 360;
-    while (target - orbit.angle < -180) target += 360;
-    orbit.angle = target;
-  }
-  applyOrbit();
-  renderStations();
-}
-function stepStation(dir) {
-  const all = ranked();
-  if (!all.length) return;
-  const idx = Math.max(0, all.findIndex((u) => u.id === orbit.selectedId));
-  selectStation(all[(idx + dir + all.length) % all.length].id);
-}
-function stopTour() {
-  if (orbit.tourTimer) clearInterval(orbit.tourTimer);
-  orbit.tourTimer = null;
-  $("tourPlay").textContent = "Play tour";
-  $("tourPlay").setAttribute("aria-pressed", "false");
-}
-$("tourNext").addEventListener("click", () => { stopTour(); stepStation(1); });
-$("tourPrev").addEventListener("click", () => { stopTour(); stepStation(-1); });
-$("tourPlay").addEventListener("click", () => {
-  if (orbit.tourTimer) { stopTour(); return; }
-  if (ranked().length < 2) return;
-  // Guided tour advances station by station. With reduced motion the
-  // rotation is instant (CSS kills transitions); nothing auto-plays on load.
-  stepStation(1);
-  orbit.tourTimer = setInterval(() => stepStation(1), reducedMotion.matches ? 4000 : 2800);
-  $("tourPlay").textContent = "Pause tour";
-  $("tourPlay").setAttribute("aria-pressed", "true");
-});
-function setZoom(z) { orbit.zoom = Math.min(1.6, Math.max(0.6, Math.round(z * 100) / 100)); applyOrbit(); }
-$("zoomIn").addEventListener("click", () => setZoom(orbit.zoom + 0.15));
-$("zoomOut").addEventListener("click", () => setZoom(orbit.zoom - 0.15));
-$("orbitReset").addEventListener("click", () => {
-  stopTour(); orbit.zoom = 1;
-  const all = ranked();
-  if (all.length) selectStation(all[0].id); else { orbit.angle = 0; applyOrbit(); }
-});
-
-// Drag to orbit (a short drag still lets hotspot clicks through).
-(() => {
-  const scene = $("orbitScene");
-  let startX = null, startAngle = 0, moved = false;
-  scene.addEventListener("pointerdown", (e) => { startX = e.clientX; startAngle = orbit.angle; moved = false; });
-  scene.addEventListener("pointermove", (e) => {
-    if (startX === null) return;
-    const dx = e.clientX - startX;
-    if (Math.abs(dx) > 6) moved = true;
-    if (moved) { orbit.angle = startAngle + dx * 0.45; applyOrbit(); }
-  });
-  const end = (e) => {
-    if (moved) { // swallow the click that ends a drag
-      const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
-      scene.addEventListener("click", swallow, { capture: true, once: true });
-    }
-    startX = null; moved = false;
-  };
-  scene.addEventListener("pointerup", end);
-  scene.addEventListener("pointercancel", end);
-  scene.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { e.preventDefault(); orbit.angle += 15; applyOrbit(); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); orbit.angle -= 15; applyOrbit(); }
-    else if (e.key === "+" || e.key === "=") { e.preventDefault(); setZoom(orbit.zoom + 0.15); }
-    else if (e.key === "-" || e.key === "_") { e.preventDefault(); setZoom(orbit.zoom - 0.15); }
-    else if (e.key === "Home") { e.preventDefault(); $("orbitReset").click(); }
-  });
-  window.addEventListener("resize", () => renderStations(false));
-})();
-
-function renderStations(rebuildDetail = true) {
-  const all = ranked();
-  const ring = $("orbitRing");
-  $("sceneEmpty").hidden = all.length !== 0;
-  const controlsOff = all.length === 0;
-  ["tourPrev", "tourNext", "tourPlay", "zoomIn", "zoomOut", "orbitReset"].forEach((id) => { $(id).disabled = controlsOff; });
-  if (!all.some((u) => u.id === orbit.selectedId)) orbit.selectedId = all.length ? all[0].id : null;
-  const radius = stationRadius();
-  ring.innerHTML = all.map((u, i) => {
-    const a = all.length > 1 ? (360 / all.length) * i : 0;
-    return `<button type="button" class="hotspot" data-station="${esc(u.id)}" data-angle="${a}"
-      aria-current="${u.id === orbit.selectedId}" aria-label="Station ${i + 1}: ${esc(u.name)}, score ${u.score} out of 100, ${esc(u.verdict)}">
-      <b>${u.score}/100</b><span>#${i + 1} ${esc(u.name)}</span></button>`;
-  }).join("");
-  ring.querySelectorAll(".hotspot").forEach((el) => {
-    el.style.transform = `rotateY(${el.dataset.angle}deg) translateZ(${radius}px)`;
-    el.addEventListener("click", () => { stopTour(); selectStation(el.dataset.station); });
-  });
-  $("stationList").innerHTML = all.map((u, i) => `
-    <li><button type="button" data-station-list="${esc(u.id)}" aria-current="${u.id === orbit.selectedId}">
-      <span>#${i + 1} ${esc(u.name)} · ${esc(u.processArea)}${u.sample ? " · Fictional sample" : " · Your entry"}</span>
-      <span class="st-score">${u.score}/100</span></button></li>`).join("");
-  $("stationList").querySelectorAll("[data-station-list]").forEach((el) => {
-    el.addEventListener("click", () => { stopTour(); selectStation(el.dataset.stationList); });
-  });
-  if (rebuildDetail) {
-    const sel = all.find((u) => u.id === orbit.selectedId);
-    const idx = sel ? all.indexOf(sel) : -1;
-    $("stationDetail").innerHTML = sel ? `
-      <p class="muted">Station ${idx + 1} of ${all.length} · ${esc(sel.processArea)}${sel.sample ? " · Fictional sample" : " · Your entry"}</p>
-      <h3>${esc(sel.name)}</h3>
-      <p><strong>${sel.score}/100, ${esc(sel.verdict)}.</strong> Annual value ${formatCurrency(sel.annualValue)}, payback ${formatPayback(sel.paybackMonths)}, first-year net ${formatCurrency(sel.firstYearNet)}.</p>
-      <p>Governance ${sel.governance.percent}% (${esc(sel.governance.label)}), data readiness ${sel.dataReadiness}/5, risk ${sel.risk}/5, build ${sel.buildEffortWeeks} weeks.</p>`
-      : `<h3>No station selected</h3><p>Add a use case or reset the fictional samples to refill the orbit.</p>`;
-  }
-  applyOrbit();
-}
-
 /* ---------- Portfolio rendering ---------- */
 function ringSvg(score) {
   const c = 2 * Math.PI * 32;
@@ -205,8 +74,6 @@ function render() {
     <div class="stat"><b>${formatCurrency(total)}</b><span>Estimated annual value</span></div>
     <div class="stat"><b>${pilots}</b><span>Pilot / scale candidates</span></div>
     <div class="stat"><b>${avgGov}%</b><span>Average governance readiness</span></div>`;
-
-  renderStations();
 
   $("emptyState").hidden = list.length !== 0;
   $("cards").innerHTML = list.map((u) => {
@@ -279,8 +146,7 @@ $("useCaseForm").addEventListener("submit", (e) => {
   const entry = { ...input, id: `own-${Date.now()}`, sample: false };
   cases = [...cases, entry];
   save(); $("verdictFilter").value = "All"; render();
-  selectStation(entry.id);
-  $("formStatus").textContent = `Added “${input.name}” and re-ranked the portfolio. It is now a station in the walkthrough above.`;
+  $("formStatus").textContent = `Added “${input.name}” and re-ranked the portfolio. It is ranked in the portfolio.`;
   e.target.reset();
   $("users").value = 50; $("hoursSavedPerUserMonth").value = 4; $("hourlyCost").value = 50;
   $("buildEffortWeeks").value = 8; $("dataReadiness").value = 3; $("risk").value = 3;
@@ -304,7 +170,6 @@ $("exportCsv").addEventListener("click", () => {
   $("actionStatus").textContent = `Exported ${list.length} use case(s) as CSV.`;
 });
 $("resetSamples").addEventListener("click", () => {
-  stopTour();
   cases = structuredClone(SAMPLE_USE_CASES); save(); $("verdictFilter").value = "All"; render();
   $("actionStatus").textContent = "Fictional samples restored. Your own entries were replaced.";
 });

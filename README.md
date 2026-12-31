@@ -31,7 +31,6 @@ Product leaders, AI transformation teams and enterprise stakeholders who need a 
 - Governance readiness percentage and label from five controls
 - Ranked cards and table, filter by verdict, delete entries, reset samples
 - Copy an interview story, copy a portfolio summary, export CSV
-- 3D value-stations walkthrough of the ranked portfolio: drag or arrow-key orbit, zoom, clickable hotspots, guided tour, and a plain station list with the same choices; reduced-motion safe
 - Edge cases illustrated in the app (zero value, payback beyond a year, 1,000,000 users with the value score capped), computed with the same maths as real entries; out-of-range inputs are explained, never silently accepted
 - Local storage persistence, light and dark themes following the system preference, responsive and keyboard accessible
 
