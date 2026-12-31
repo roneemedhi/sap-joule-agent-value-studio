@@ -19,3 +19,52 @@ test("ranking sorts by score descending",()=>{const r=rankUseCases(SAMPLE_USE_CA
 test("filter by verdict",()=>{const r=rankUseCases(SAMPLE_USE_CASES);assert.equal(filterByVerdict(r,"All").length,6);assert.ok(filterByVerdict(r,"Pilot candidate").every(u=>u.verdict==="Pilot candidate"));});
 test("CSV has header, rows and quoting",()=>{const csv=toCSV(rankUseCases([{...base,name:'Agent, "quoted"'}]));assert.match(csv,/Rank,Name/);assert.match(csv,/"Agent, ""quoted""/);assert.ok(csv.endsWith("\n"));});
 test("summary and story mention fictional / not affiliated",()=>{const r=rankUseCases(SAMPLE_USE_CASES);assert.match(buildSummary(r),/not affiliated with SAP/i);assert.match(buildInterviewStory(r),/fictional/i);assert.match(buildSummary([]),/no use cases/i);});
+
+import { LIMITS, clampNumber, sanitiseUseCase, edgeCaseExamples, formatCurrency } from "../assets/logic.js";
+
+test("users up to 1,000,000 accepted, above capped with explanation",()=>{
+  assert.equal(validateUseCase({...base,users:1000000}).valid,true);
+  const over=validateUseCase({...base,users:1000001});
+  assert.equal(over.valid,false); assert.match(over.errors.users,/1,000,000/);
+});
+test("zero and negative inputs rejected with plain explanation",()=>{
+  assert.match(validateUseCase({...base,users:0}).errors.users,/no value and no payback/i);
+  assert.match(validateUseCase({...base,users:-5}).errors.users,/no value and no payback/i);
+  assert.match(validateUseCase({...base,hoursSavedPerUserMonth:0}).errors.hoursSavedPerUserMonth,/£0/);
+  assert.match(validateUseCase({...base,hourlyCost:-1}).errors.hourlyCost,/above £0/);
+});
+test("computeMetrics clamps extremes, never negative or NaN",()=>{
+  const m=computeMetrics({users:-5,hoursSavedPerUserMonth:NaN,hourlyCost:1e9,buildEffortWeeks:-2});
+  assert.equal(m.annualValue,0); assert.equal(m.estimatedBuildCost,0);
+  assert.equal(formatPayback(m.paybackMonths),"No payback");
+  const huge=computeMetrics({users:1e12,hoursSavedPerUserMonth:1e6,hourlyCost:1e6,buildEffortWeeks:1e6});
+  assert.ok(Number.isFinite(huge.annualValue));
+  assert.equal(huge.annualValue, LIMITS.users.max*160*1000*12);
+});
+test("score stays bounded at extremes and value component caps at 35",()=>{
+  const s=scoreUseCase({users:1000000,hoursSavedPerUserMonth:160,hourlyCost:1000,buildEffortWeeks:1,dataReadiness:99,risk:-3,controls:["human-approval","audit-trail","access-control","data-classification","monitoring"]});
+  assert.ok(s.score>=0&&s.score<=100); assert.equal(s.breakdown.value,35);
+  const z=scoreUseCase({users:0,hoursSavedPerUserMonth:0,hourlyCost:0,buildEffortWeeks:104,dataReadiness:0,risk:99,controls:[]});
+  assert.ok(z.score>=0&&z.score<=100); assert.equal(z.annualValue,0);
+});
+test("sanitiseUseCase clamps stored or hand-edited data",()=>{
+  const c=sanitiseUseCase({users:-1,dataReadiness:0,risk:42,controls:"nope"});
+  assert.equal(c.users,0); assert.equal(c.dataReadiness,1); assert.equal(c.risk,5);
+  assert.deepEqual(c.controls,[]);
+  assert.equal(clampNumber("abc",1,5,3),3);
+});
+test("payback formatting at extremes",()=>{
+  assert.equal(formatPayback(0),"Immediate (no build cost)");
+  assert.equal(formatPayback(-4),"No payback");
+  assert.equal(formatPayback(NaN),"No payback");
+  assert.match(formatPayback(832),/Over 10 years \(832 months\)/);
+});
+test("edge case examples are computed, labelled and honest",()=>{
+  const [zero,slow,scale]=edgeCaseExamples();
+  assert.equal(zero.annualValue,0); assert.equal(formatPayback(zero.paybackMonths),"No payback");
+  assert.ok(zero.firstYearNet<0);
+  assert.ok(slow.paybackMonths>12); assert.ok(slow.firstYearNet<0);
+  assert.equal(scale.breakdown.value,35); assert.ok(scale.annualValue>500000);
+  assert.match(scale.note,/35\/35/);
+  assert.match(formatCurrency(-16000),/^-£16,000$/);
+});
