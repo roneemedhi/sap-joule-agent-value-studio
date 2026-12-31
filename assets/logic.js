@@ -16,6 +16,37 @@ export const SAMPLE_USE_CASES = [
   { id:"sample-6", name:"Access request pre-check assistant", processArea:"IT Operations", users:35, hoursSavedPerUserMonth:4, hourlyCost:65, buildEffortWeeks:9, dataReadiness:2, risk:5, controls:["human-approval","access-control"], sample:true },
 ];
 
+// Single source of truth for accepted ranges. Values outside them are
+// rejected in the form with an explanation, and clamped defensively in
+// computeMetrics/scoreUseCase so stored or hand-edited data can never
+// produce negative value, NaN or an unbounded score.
+export const LIMITS = {
+  users:{min:1,max:1000000}, hoursSavedPerUserMonth:{min:0.1,max:160},
+  hourlyCost:{min:1,max:1000}, buildEffortWeeks:{min:1,max:104},
+  dataReadiness:{min:1,max:5}, risk:{min:1,max:5},
+};
+// Annual value at which the 35-point value component saturates.
+export const VALUE_SCORE_CAP_GBP = 500000;
+
+export function clampNumber(value,min,max,fallback=min){
+  const v=Number(value);
+  if(!Number.isFinite(v)) return fallback;
+  return Math.min(max,Math.max(min,v));
+}
+// Clamp every numeric field into its sane range (zero floor for value
+// inputs, so zero/negative ROI inputs yield zero value, never negative).
+export function sanitiseUseCase(uc={}){
+  return { ...uc,
+    users:clampNumber(uc.users,0,LIMITS.users.max,0),
+    hoursSavedPerUserMonth:clampNumber(uc.hoursSavedPerUserMonth,0,LIMITS.hoursSavedPerUserMonth.max,0),
+    hourlyCost:clampNumber(uc.hourlyCost,0,LIMITS.hourlyCost.max,0),
+    buildEffortWeeks:clampNumber(uc.buildEffortWeeks,0,LIMITS.buildEffortWeeks.max,0),
+    dataReadiness:clampNumber(uc.dataReadiness,LIMITS.dataReadiness.min,LIMITS.dataReadiness.max,1),
+    risk:clampNumber(uc.risk,LIMITS.risk.min,LIMITS.risk.max,5),
+    controls:Array.isArray(uc.controls)?uc.controls:[],
+  };
+}
+
 export function validateUseCase(input={}) {
   const errors={};
   const name=String(input.name??"").trim();
@@ -28,12 +59,17 @@ export function validateUseCase(input={}) {
     else if(integer&&!Number.isInteger(v)) errors[k]=`${label} must be a whole number.`;
     return v;
   };
-  num("users","Users",1,100000,true);
-  num("hoursSavedPerUserMonth","Hours saved per user per month",0.1,160);
-  num("hourlyCost","Hourly cost",1,1000);
-  num("buildEffortWeeks","Build effort (weeks)",1,104);
-  num("dataReadiness","Data readiness",1,5,true);
-  num("risk","Risk",1,5,true);
+  num("users","Users",LIMITS.users.min,LIMITS.users.max,true);
+  num("hoursSavedPerUserMonth","Hours saved per user per month",LIMITS.hoursSavedPerUserMonth.min,LIMITS.hoursSavedPerUserMonth.max);
+  num("hourlyCost","Hourly cost",LIMITS.hourlyCost.min,LIMITS.hourlyCost.max);
+  num("buildEffortWeeks","Build effort (weeks)",LIMITS.buildEffortWeeks.min,LIMITS.buildEffortWeeks.max);
+  num("dataReadiness","Data readiness",LIMITS.dataReadiness.min,LIMITS.dataReadiness.max,true);
+  num("risk","Risk",LIMITS.risk.min,LIMITS.risk.max,true);
+  // Explain the extremes instead of only naming the range.
+  if(errors.users && Number(input.users)<=0) errors.users="Users must be at least 1. Zero or negative users produce no value and no payback, so they cannot be ranked.";
+  if(errors.users && Number(input.users)>LIMITS.users.max) errors.users="Users is capped at 1,000,000 so one entry cannot swamp the portfolio. Split larger rollouts into separate use cases.";
+  if(errors.hoursSavedPerUserMonth && Number(input.hoursSavedPerUserMonth)<=0) errors.hoursSavedPerUserMonth="Hours saved must be above 0. At zero hours the annual value is £0 and there is no payback.";
+  if(errors.hourlyCost && Number(input.hourlyCost)<=0) errors.hourlyCost="Hourly cost must be above £0, otherwise value and build cost both collapse to £0.";
   if(input.controls!==undefined && !Array.isArray(input.controls)) errors.controls="Governance controls must be a list.";
   else if(Array.isArray(input.controls)){
     const valid=new Set(GOVERNANCE_CONTROLS.map(c=>c.id));
@@ -57,8 +93,9 @@ export function verdictForScore(score){
   return "Hold / redesign";
 }
 
-export function computeMetrics(uc){
-  const users=Number(uc.users)||0, hours=Number(uc.hoursSavedPerUserMonth)||0, hourly=Number(uc.hourlyCost)||0, weeks=Number(uc.buildEffortWeeks)||0;
+export function computeMetrics(rawUc){
+  const uc=sanitiseUseCase(rawUc);
+  const users=uc.users, hours=uc.hoursSavedPerUserMonth, hourly=uc.hourlyCost, weeks=uc.buildEffortWeeks;
   const monthlyValue=users*hours*hourly;
   const annualValue=monthlyValue*12;
   // Transparent fictional assumption: build cost approximated as 40h/week at the entered blended hourly cost.
@@ -68,10 +105,11 @@ export function computeMetrics(uc){
   return { monthlyValue, annualValue, estimatedBuildCost, paybackMonths, firstYearNet };
 }
 
-export function scoreUseCase(uc){
+export function scoreUseCase(rawUc){
+  const uc=sanitiseUseCase(rawUc);
   const m=computeMetrics(uc);
   const gov=governanceReadiness(uc.controls||[]);
-  const valueScore=Math.min(m.annualValue/500000,1)*35;
+  const valueScore=Math.min(m.annualValue/VALUE_SCORE_CAP_GBP,1)*35;
   const dataScore=((Number(uc.dataReadiness)||0)/5)*20;
   const governanceScore=(gov.percent/100)*20;
   const riskScore=((6-(Number(uc.risk)||5))/5)*15;
@@ -83,11 +121,11 @@ export function scoreUseCase(uc){
     risk:Math.round(riskScore*10)/10,
     effort:Math.round(effortScore*10)/10,
   };
-  const score=Math.round(valueScore+dataScore+governanceScore+riskScore+effortScore);
+  const score=Math.min(100,Math.max(0,Math.round(valueScore+dataScore+governanceScore+riskScore+effortScore)));
   return { ...m, governance:gov, breakdown, score, verdict:verdictForScore(score) };
 }
 
-export function enrich(uc){ return { ...uc, ...scoreUseCase(uc) }; }
+export function enrich(uc){ const clean=sanitiseUseCase(uc); return { ...clean, ...scoreUseCase(clean) }; }
 export function rankUseCases(list=[]){ return list.map(enrich).sort((a,b)=>b.score-a.score||b.annualValue-a.annualValue||a.name.localeCompare(b.name)); }
 export function filterByVerdict(ranked=[], verdict="All"){ return verdict==="All"?[...ranked]:ranked.filter(u=>u.verdict===verdict); }
 
@@ -100,9 +138,28 @@ export function formatNumber(value,digits=0){
   return new Intl.NumberFormat("en-GB",{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value);
 }
 export function formatPayback(months){
-  if(!Number.isFinite(months)) return "No payback";
+  if(!Number.isFinite(months)||months<0) return "No payback";
+  if(months===0) return "Immediate (no build cost)";
   if(months<1) return "Under 1 month";
+  if(months>120) return `Over 10 years (${formatNumber(months,0)} months)`;
   return `${formatNumber(months,1)} months`;
+}
+
+// Illustrative edge cases, computed with the same maths as real entries so
+// every number shown is true to the model. Inputs are labelled examples,
+// not claims about any real deployment.
+export function edgeCaseExamples(){
+  const zero={name:"Zero value",processArea:"Finance",users:0,hoursSavedPerUserMonth:0,hourlyCost:50,buildEffortWeeks:8,dataReadiness:3,risk:3,controls:[]};
+  const slow={name:"Slow payback",processArea:"Finance",users:5,hoursSavedPerUserMonth:1,hourlyCost:40,buildEffortWeeks:104,dataReadiness:3,risk:3,controls:[]};
+  const scale={name:"At the cap",processArea:"Finance",users:LIMITS.users.max,hoursSavedPerUserMonth:4,hourlyCost:50,buildEffortWeeks:8,dataReadiness:5,risk:1,controls:GOVERNANCE_CONTROLS.map(c=>c.id)};
+  return [
+    { id:"zero", title:"Zero value, no payback", input:"0 users or 0 hours saved", ...scoreUseCase(zero),
+      note:"Value is £0, so payback never arrives and the first-year net is the build cost shown as a negative. The form rejects zero or negative users and hours with this explanation." },
+    { id:"slow", title:"Payback beyond the first year", input:"5 users, 1 hour saved, 104-week build", ...scoreUseCase(slow),
+      note:"A long build against small monthly value pushes payback past a year and the first-year net stays negative. It is shown, not hidden, so the ranking can penalise it." },
+    { id:"scale", title:"1,000,000 users, value score capped", input:"1,000,000 users, 4 hours saved at £50/hour", ...scoreUseCase(scale),
+      note:`Annual value keeps growing, but the value component stops at 35/35 once annual value reaches ${formatCurrency(VALUE_SCORE_CAP_GBP)}. Scale alone cannot buy the whole score; governance, data, risk and effort still decide the rest.` },
+  ];
 }
 
 function csvCell(v){ const s=String(v??""); return /[",\n]/.test(s)?`"${s.replaceAll('"','""')}"`:s; }
@@ -141,6 +198,6 @@ export function buildInterviewStory(ranked=[]){
   ].join("\n");
 }
 
-const api={PROCESS_AREAS,GOVERNANCE_CONTROLS,SAMPLE_USE_CASES,validateUseCase,governanceReadiness,verdictForScore,computeMetrics,scoreUseCase,enrich,rankUseCases,filterByVerdict,formatCurrency,formatNumber,formatPayback,toCSV,buildSummary,buildInterviewStory};
+const api={LIMITS,VALUE_SCORE_CAP_GBP,clampNumber,sanitiseUseCase,edgeCaseExamples,PROCESS_AREAS,GOVERNANCE_CONTROLS,SAMPLE_USE_CASES,validateUseCase,governanceReadiness,verdictForScore,computeMetrics,scoreUseCase,enrich,rankUseCases,filterByVerdict,formatCurrency,formatNumber,formatPayback,toCSV,buildSummary,buildInterviewStory};
 if(typeof window!=="undefined") window.JouleValueLogic=api;
 export default api;

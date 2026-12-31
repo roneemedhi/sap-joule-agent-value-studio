@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SAP Joule Agent Value Studio</title>
 <meta name="description" content="Independent portfolio demo scoring fictional Joule-style AI agent use cases for enterprise value, governance and payback. Not affiliated with SAP.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3efff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#120826">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2713%27 fill=%27%237c3aed%27/%3E%3C/svg%3E">
+<script src="assets/theme.js"></script>
 <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
@@ -17,11 +20,47 @@
 
 <main id="main" class="wrap">
   <section class="hero" aria-labelledby="pageTitle">
-    <p class="eyebrow">Product leadership · AI agents · Governance</p>
-    <h1 id="pageTitle">SAP Joule Agent Value Studio</h1>
-    <p class="lede">Score fictional Joule-style agent use cases by value, data readiness, governance, risk and effort — then defend the ranking like a product leader in the room.</p>
+    <div class="hero-copy">
+      <p class="eyebrow">Product leadership · AI agents · Governance</p>
+      <h1 id="pageTitle">SAP Joule Agent Value Studio</h1>
+      <p class="lede">Score fictional Joule-style agent use cases by value, data readiness, governance, risk and effort, then defend the ranking like a product leader in the room.</p>
+    </div>
     <p class="banner" role="note">Independent portfolio demo with fictional sample data. Not affiliated with SAP. No real SAP system, data or credentials.</p>
     <div class="stats" id="stats" aria-live="polite"></div>
+  </section>
+
+  <section class="card walkthrough" id="walkthrough" aria-labelledby="walkTitle">
+    <div class="walk-head">
+      <div>
+        <h2 id="walkTitle">Value stations walkthrough</h2>
+        <p class="muted">Orbit the ranked portfolio in 3D. Each station is a use case from the ranking below, labelled with its real computed score. Drag to orbit, use the arrow keys when the scene is focused, zoom for detail, or take the guided tour.</p>
+      </div>
+      <div class="walk-controls" role="group" aria-label="Walkthrough controls">
+        <button type="button" id="tourPrev">Previous station</button>
+        <button type="button" id="tourPlay" aria-pressed="false">Play tour</button>
+        <button type="button" id="tourNext">Next station</button>
+        <button type="button" id="zoomOut" aria-label="Zoom out">Zoom −</button>
+        <span id="zoomLabel" aria-live="polite">100%</span>
+        <button type="button" id="zoomIn" aria-label="Zoom in">Zoom +</button>
+        <button type="button" id="orbitReset">Reset view</button>
+      </div>
+    </div>
+    <div class="walk-grid">
+      <div class="scene" id="orbitScene" tabindex="0" role="application"
+           aria-label="3D orbit of ranked use-case stations. Use left and right arrow keys to orbit, plus and minus to zoom. A station list with the same choices follows the scene.">
+        <div class="scene-zoom" id="sceneZoom">
+          <div class="orbit-ring" id="orbitRing"></div>
+          <div class="orbit-core" aria-hidden="true"><span>Value<br>core</span></div>
+        </div>
+        <p class="scene-empty" id="sceneEmpty" hidden>No stations yet. Add a use case or reset the fictional samples and the orbit will refill.</p>
+      </div>
+      <div class="station-panel">
+        <div id="stationDetail" aria-live="polite"></div>
+        <h3 class="station-list-title">All stations</h3>
+        <p class="muted station-list-note">Same stations as the 3D scene, as a plain list. Choose one to bring it to the front.</p>
+        <ol class="station-list" id="stationList"></ol>
+      </div>
+    </div>
   </section>
 
   <div class="layout">
@@ -30,20 +69,20 @@
       <p class="muted">Your entries stay in this browser only. Build cost is approximated as 40 hours per build week at your blended hourly cost, so payback is transparent and comparable.</p>
       <form id="useCaseForm" novalidate>
         <label for="name">Use-case name</label>
-        <input id="name" name="name" type="text" autocomplete="off" placeholder="e.g. Purchase order approval copilot">
+        <input id="name" name="name" type="text" autocomplete="off" maxlength="90" aria-describedby="err-name" placeholder="e.g. Purchase order approval copilot">
         <p class="error" id="err-name" aria-live="polite"></p>
 
         <label for="processArea">Process area</label>
-        <select id="processArea" name="processArea"></select>
+        <select id="processArea" name="processArea" aria-describedby="err-processArea"></select>
         <p class="error" id="err-processArea" aria-live="polite"></p>
 
         <div class="grid2">
-          <div><label for="users">Users</label><input id="users" name="users" type="number" min="1" step="1" value="50"><p class="error" id="err-users"></p></div>
-          <div><label for="hoursSavedPerUserMonth">Hours saved / user / month</label><input id="hoursSavedPerUserMonth" name="hoursSavedPerUserMonth" type="number" min="0.1" step="0.1" value="4"><p class="error" id="err-hoursSavedPerUserMonth"></p></div>
-          <div><label for="hourlyCost">Blended hourly cost (£)</label><input id="hourlyCost" name="hourlyCost" type="number" min="1" step="1" value="50"><p class="error" id="err-hourlyCost"></p></div>
-          <div><label for="buildEffortWeeks">Build effort (weeks)</label><input id="buildEffortWeeks" name="buildEffortWeeks" type="number" min="1" step="1" value="8"><p class="error" id="err-buildEffortWeeks"></p></div>
-          <div><label for="dataReadiness">Data readiness (1–5)</label><input id="dataReadiness" name="dataReadiness" type="number" min="1" max="5" step="1" value="3"><p class="error" id="err-dataReadiness"></p></div>
-          <div><label for="risk">Risk (1 low – 5 high)</label><input id="risk" name="risk" type="number" min="1" max="5" step="1" value="3"><p class="error" id="err-risk"></p></div>
+          <div><label for="users">Users (1 to 1,000,000)</label><input id="users" name="users" type="number" min="1" max="1000000" step="1" value="50" inputmode="numeric" aria-describedby="hint-users err-users"><p class="hint" id="hint-users">Zero or negative users mean no value and no payback.</p><p class="error" id="err-users"></p></div>
+          <div><label for="hoursSavedPerUserMonth">Hours saved / user / month</label><input id="hoursSavedPerUserMonth" name="hoursSavedPerUserMonth" type="number" min="0.1" max="160" step="0.1" value="4" inputmode="decimal" aria-describedby="hint-hours err-hoursSavedPerUserMonth"><p class="hint" id="hint-hours">Above 0, up to 160. At zero, annual value is £0.</p><p class="error" id="err-hoursSavedPerUserMonth"></p></div>
+          <div><label for="hourlyCost">Blended hourly cost (£)</label><input id="hourlyCost" name="hourlyCost" type="number" min="1" max="1000" step="1" value="50" inputmode="decimal" aria-describedby="hint-cost err-hourlyCost"><p class="hint" id="hint-cost">£1 to £1,000. Drives both value and build cost.</p><p class="error" id="err-hourlyCost"></p></div>
+          <div><label for="buildEffortWeeks">Build effort (weeks)</label><input id="buildEffortWeeks" name="buildEffortWeeks" type="number" min="1" max="104" step="1" value="8" inputmode="numeric" aria-describedby="hint-weeks err-buildEffortWeeks"><p class="hint" id="hint-weeks">1 to 104 weeks, costed at 40 hours a week.</p><p class="error" id="err-buildEffortWeeks"></p></div>
+          <div><label for="dataReadiness">Data readiness (1–5)</label><input id="dataReadiness" name="dataReadiness" type="number" min="1" max="5" step="1" value="3" inputmode="numeric" aria-describedby="err-dataReadiness"><p class="error" id="err-dataReadiness"></p></div>
+          <div><label for="risk">Risk (1 low – 5 high)</label><input id="risk" name="risk" type="number" min="1" max="5" step="1" value="3" inputmode="numeric" aria-describedby="err-risk"><p class="error" id="err-risk"></p></div>
         </div>
 
         <fieldset>
@@ -59,13 +98,19 @@
       <div class="scoring" aria-labelledby="scoringTitle">
         <h3 id="scoringTitle">How the score works</h3>
         <ul>
-          <li><strong>Value 35</strong> — annual value, capped for comparability</li>
-          <li><strong>Data readiness 20</strong> — can the agent trust its inputs?</li>
-          <li><strong>Governance 20</strong> — controls checked above</li>
-          <li><strong>Risk 15</strong> — lower risk scores higher</li>
-          <li><strong>Effort 10</strong> — shorter builds score higher</li>
+          <li><strong>Value 35</strong>, annual value, capped for comparability</li>
+          <li><strong>Data readiness 20</strong>, can the agent trust its inputs?</li>
+          <li><strong>Governance 20</strong>, controls checked above</li>
+          <li><strong>Risk 15</strong>, lower risk scores higher</li>
+          <li><strong>Effort 10</strong>, shorter builds score higher</li>
         </ul>
         <p class="muted">75+ Scale candidate · 60+ Pilot candidate · 45+ Validate first · below 45 Hold / redesign.</p>
+      </div>
+
+      <div class="edges" aria-labelledby="edgesTitle">
+        <h3 id="edgesTitle">Edge cases, illustrated</h3>
+        <p class="muted">Computed live with the same maths as your entries. The inputs are labelled examples, not claims about any real deployment.</p>
+        <div id="edgeCards" class="edge-cards"></div>
       </div>
     </section>
 
